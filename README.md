@@ -1,22 +1,20 @@
 # mpv-config
 
-My mpv setup — the live Flatpak config, a dormant native-layout variant, the autoload
-script, and the shader pack.
+My mpv setup — the live Flatpak config, the autoload + dynamic-hwdec scripts, and the
+shader pack.
 
-## Which config is which
+## Source
 
-| File | Source on my machine | Status |
-|---|---|---|
-| `mpv.flatpak.conf` | `~/.var/app/io.mpv.Mpv/config/mpv/mpv.conf` | **LIVE** — the Flatpak mpv (io.mpv.Mpv 0.42.0) reads this one |
-| `mpv.conf` | `~/.config/mpv/mpv.conf` | Dormant — native-layout config; no native mpv binary installed here |
+`mpv.flatpak.conf` mirrors the live Flatpak config at
+`~/.var/app/io.mpv.Mpv/config/mpv/mpv.conf` — the config io.mpv.Mpv (0.42.0) actually
+reads. (A dormant classicjazz-derived native-layout variant was removed 2027-01-01:
+no native mpv is installed and nothing ever read it.)
 
 ## Contents
 
 - `mpv.flatpak.conf` — live config: gpu-next + Vulkan, VRAM-aware dynamic hwdec, PipeWire stereo output,
   conditional profiles (lowres / hd / highres / anime / youtube / film), debanding,
   ewa_lanczos scaling.
-- `mpv.conf` — derived from [classicjazz/mpv-config](https://github.com/classicjazz/mpv-config):
-  gpu-next + OpenGL, interpolation, ArtCNN/FSRCNNX/Krig/nnedi3/Ravu upscale chain.
 - `scripts/autoload.lua` — auto-loads next/prev file in the same directory.
 - `scripts/dynamic_hwdec.lua` — checks live VRAM use (host `nvidia-smi` via `/run/host`)
   at startup and per file: crowded GPU (> 7 GiB, e.g. Basalt loaded) → CPU decode;
@@ -27,7 +25,6 @@ script, and the shader pack.
 
 - **Flatpak mpv (this machine's setup):** copy `mpv.flatpak.conf` →
   `~/.var/app/io.mpv.Mpv/config/mpv/mpv.conf`, plus `scripts/` and `shaders/` alongside.
-- **Native mpv:** copy `mpv.conf`, `scripts/`, `shaders/` → `~/.config/mpv/`.
 
 ## Notes
 
@@ -37,8 +34,6 @@ script, and the shader pack.
 - `mpv.flatpak.conf` references shaders by **absolute path**
   (`/home/Architect/.var/app/io.mpv.Mpv/config/mpv/shaders/...`) — adjust if restoring
   elsewhere.
-- `mpv.conf` points `glsl-shader` at `~/shaders/...`, which doesn't exist on this machine
-  (shaders live under the config dir); fix the prefix if you ever activate it.
 - The full [mpv-prescalers](https://github.com/bjin/mpv-prescalers) hook collection is NOT
   vendored here (~100 MB upstream); only the hooks referenced by the configs live in
   `shaders/`.
@@ -47,6 +42,9 @@ script, and the shader pack.
 
 ## Changelog
 
+- **2027-01-01** — added `scripts/dynamic_hwdec.lua` (VRAM-aware decode switching) and
+  the `hwdec=no` default under Basalt VRAM pressure. Removed the dormant
+  classicjazz-derived `mpv.conf` (native-layout variant; never read on this machine).
 - **2026-12-30** — fixed `[film]` profile-cond: float equality `container_fps == 23.976`
   never matched real 23.976 fps content (actual value 23.976024…), so the film profile
   only fired on exact 24.000. Replaced with a range check `> 23.9 and < 24.1`.
