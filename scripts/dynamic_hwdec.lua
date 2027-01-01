@@ -15,6 +15,13 @@
 --
 -- Tuning: --script-opts=dynamic_hwdec=threshold_mib=7168
 --   or permanently: script-opts/dynamic_hwdec.conf containing  threshold_mib=7168
+--
+-- Manual control (keybindings; also reachable via IPC script-message):
+--   h       -> OSD status: current decode path (CPU/GPU) + VRAM usage
+--   Ctrl+h  -> toggle CPU <-> GPU decode for the current file. A manual
+--              toggle suppresses the auto logic until the next file opens.
+--              Forcing GPU while VRAM is crowded shows an OOM warning.
+--   IPC:    ["script-message", "hwdec-status"] / ["script-message", "hwdec-toggle"]
 
 local mp = require 'mp'
 local has_options, o = pcall(require, 'mp.options')
@@ -29,6 +36,7 @@ mp.msg.verbose(string.format("dynamic_hwdec: loaded (threshold_mib=%d)", setting
 
 local last_check = 0
 local last_used = nil
+local manual = false   -- manual toggle active: auto logic yields until next file
 
 local function vram_used_mib()
     local now = mp.get_time()
@@ -53,6 +61,9 @@ local function vram_used_mib()
 end
 
 local function apply()
+    if manual then
+        return   -- manual toggle wins for the current file
+    end
     local used = vram_used_mib()
     if not used then
         mp.msg.warn("dynamic_hwdec: cannot read VRAM, keeping hwdec=no")
@@ -69,5 +80,51 @@ local function apply()
     end
 end
 
+-- Manual toggle + status OSD ------------------------------------------------
+
+local function mode_text()
+    local mode = mp.get_property("hwdec") or "?"
+    local cur = mp.get_property("hwdec-current") or "?"
+    local kind = (mode == "no") and "CPU (software decode)"
+        or ("GPU decode (" .. mode .. ")")
+    return string.format("DECODE: %s  [hwdec=%s, active=%s]", kind, mode, cur)
+end
+
+local function show_status()
+    local used = vram_used_mib()
+    local vram = used
+        and string.format("VRAM %d MiB used (threshold %d)", used, settings.threshold_mib)
+        or "VRAM unknown"
+    mp.osd_message(mode_text() .. "  |  " .. vram, 4)
+end
+
+local function toggle_decode()
+    local target = (mp.get_property("hwdec") == "no") and "nvdec" or "no"
+    local ok, err = pcall(mp.set_property, "hwdec", target)
+    manual = true
+    if not ok then
+        mp.osd_message("dynamic_hwdec: hwdec switch failed: " .. tostring(err), 4)
+        mp.msg.error("dynamic_hwdec: set hwdec failed: " .. tostring(err))
+        return
+    end
+    local warn = ""
+    if target == "nvdec" then
+        local used = vram_used_mib()
+        if used and used > settings.threshold_mib then
+            warn = "  |  WARNING: VRAM crowded, playback may OOM"
+        end
+    end
+    mp.osd_message(mode_text() .. warn, 4)
+    mp.msg.info("dynamic_hwdec: manual toggle -> hwdec=" .. target)
+end
+
+mp.add_key_binding("CTRL+h", "hwdec-toggle", toggle_decode)
+mp.add_key_binding("h", "hwdec-status", show_status)
+mp.register_script_message("hwdec-toggle", toggle_decode)
+mp.register_script_message("hwdec-status", show_status)
+
 apply()                                  -- decide before the first file opens
-mp.register_event("start-file", apply)   -- re-check on every new file
+mp.register_event("start-file", function()
+    manual = false                       -- new file: auto logic takes over again
+    apply()
+end)

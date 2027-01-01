@@ -19,6 +19,9 @@ no native mpv is installed and nothing ever read it.)
 - `scripts/dynamic_hwdec.lua` — checks live VRAM use (host `nvidia-smi` via `/run/host`)
   at startup and per file: crowded GPU (> 7 GiB, e.g. Basalt loaded) → CPU decode;
   free VRAM → `nvdec`. Threshold tunable via `script-opts/dynamic_hwdec.conf` (`threshold_mib=...`).
+  Manual control: `h` = OSD status (decode path + VRAM), `Ctrl+H` = toggle CPU ↔ GPU for the
+  current file (auto logic resumes on the next file; warns when forcing GPU under VRAM pressure).
+  Also reachable via IPC: `script-message hwdec-status` / `hwdec-toggle`.
 - `shaders/` — GLSL shaders + nnedi3/ravu hooks referenced by the configs.
 
 ## Install
