@@ -12,12 +12,15 @@ script, and the shader pack.
 
 ## Contents
 
-- `mpv.flatpak.conf` — live config: gpu-next + Vulkan, nvdec, PipeWire stereo output,
+- `mpv.flatpak.conf` — live config: gpu-next + Vulkan, VRAM-aware dynamic hwdec, PipeWire stereo output,
   conditional profiles (lowres / hd / highres / anime / youtube / film), debanding,
   ewa_lanczos scaling.
 - `mpv.conf` — derived from [classicjazz/mpv-config](https://github.com/classicjazz/mpv-config):
   gpu-next + OpenGL, interpolation, ArtCNN/FSRCNNX/Krig/nnedi3/Ravu upscale chain.
 - `scripts/autoload.lua` — auto-loads next/prev file in the same directory.
+- `scripts/dynamic_hwdec.lua` — checks live VRAM use (host `nvidia-smi` via `/run/host`)
+  at startup and per file: crowded GPU (> 7 GiB, e.g. Basalt loaded) → CPU decode;
+  free VRAM → `nvdec`. Threshold tunable via `script-opts/dynamic_hwdec.conf` (`threshold_mib=...`).
 - `shaders/` — GLSL shaders + nnedi3/ravu hooks referenced by the configs.
 
 ## Install
@@ -28,6 +31,9 @@ script, and the shader pack.
 
 ## Notes
 
+- Default `hwdec=no` in the live config is deliberate: with Basalt (qwen4-35b) holding
+  ~13.5/16 GiB, NVDEC pre-allocation CUDA-OOMs; `auto-safe` still crashes (mpv 0.42 bug).
+  `dynamic_hwdec.lua` upgrades to `nvdec` automatically once VRAM is free.
 - `mpv.flatpak.conf` references shaders by **absolute path**
   (`/home/Architect/.var/app/io.mpv.Mpv/config/mpv/shaders/...`) — adjust if restoring
   elsewhere.
